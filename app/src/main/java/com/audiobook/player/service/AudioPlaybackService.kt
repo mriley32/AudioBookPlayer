@@ -12,6 +12,7 @@ import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -51,6 +52,7 @@ class AudioPlaybackService : MediaBrowserServiceCompat() {
     
     private var currentUri: Uri? = null
     private var currentTitle: String = "Unknown"
+    private var currentAlbumArt: android.graphics.Bitmap? = null
     
     private val handler = Handler(Looper.getMainLooper())
     private var progressUpdateRunnable: Runnable? = null
@@ -60,7 +62,7 @@ class AudioPlaybackService : MediaBrowserServiceCompat() {
     
     interface PlaybackListener {
         fun onPlaybackStateChanged(isPlaying: Boolean, position: Long, duration: Long)
-        fun onTrackChanged(title: String, uri: Uri?)
+        fun onTrackChanged(title: String, uri: Uri?, albumArt: android.graphics.Bitmap?)
     }
     
     fun addPlaybackListener(listener: PlaybackListener) {
@@ -79,7 +81,7 @@ class AudioPlaybackService : MediaBrowserServiceCompat() {
     }
     
     private fun notifyTrackChanged() {
-        playbackListeners.forEach { it.onTrackChanged(currentTitle, currentUri) }
+        playbackListeners.forEach { it.onTrackChanged(currentTitle, currentUri, currentAlbumArt) }
     }
 
     private val noisyReceiver = object : BroadcastReceiver() {
@@ -259,6 +261,7 @@ class AudioPlaybackService : MediaBrowserServiceCompat() {
     fun loadAndPlay(uri: Uri, title: String) {
         currentUri = uri
         currentTitle = title
+        currentAlbumArt = extractAlbumArt(uri)
         
         mediaPlayer?.release()
         mediaPlayer = MediaPlayer().apply {
@@ -399,16 +402,38 @@ class AudioPlaybackService : MediaBrowserServiceCompat() {
     
     fun getCurrentTitle(): String = currentTitle
     
+    fun getCurrentAlbumArt(): android.graphics.Bitmap? = currentAlbumArt
+    
     fun hasMedia(): Boolean = mediaPlayer != null
 
+    private fun extractAlbumArt(uri: Uri): android.graphics.Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(this, uri)
+            val art = retriever.embeddedPicture
+            if (art != null) {
+                return BitmapFactory.decodeByteArray(art, 0, art.size)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("AudiobookPlayer", "Error extracting album art: ${e.message}")
+        } finally {
+            retriever.release()
+        }
+        return null
+    }
+
     private fun updateMetadata() {
-        val metadata = MediaMetadataCompat.Builder()
+        val metadataBuilder = MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, currentTitle)
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, currentTitle)
             .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, mediaPlayer?.duration?.toLong() ?: 0L)
-            .build()
         
-        mediaSession.setMetadata(metadata)
+        currentAlbumArt?.let {
+            metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it)
+            metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, it)
+        }
+        
+        mediaSession.setMetadata(metadataBuilder.build())
     }
 
     private fun updatePlaybackState(state: Int) {
@@ -466,7 +491,7 @@ class AudioPlaybackService : MediaBrowserServiceCompat() {
             .setContentTitle(currentTitle)
             .setContentText(if (isPlaying) "Playing" else "Paused")
             .setSmallIcon(R.drawable.ic_headphones)
-            .setLargeIcon(BitmapFactory.decodeResource(resources, R.drawable.ic_headphones))
+            .setLargeIcon(currentAlbumArt ?: BitmapFactory.decodeResource(resources, R.drawable.ic_headphones))
             .setContentIntent(contentIntent)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)

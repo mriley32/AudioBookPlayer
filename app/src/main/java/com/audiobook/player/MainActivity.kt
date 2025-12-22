@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.provider.OpenableColumns
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private var currentPosition by mutableLongStateOf(0L)
     private var duration by mutableLongStateOf(0L)
     private var currentTitle by mutableStateOf("No file selected")
+    private var albumArt by mutableStateOf<Bitmap?>(null)
     private var hasMedia by mutableStateOf(false)
     
     private val serviceConnection = object : ServiceConnection {
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
                 currentPosition = service.getCurrentPosition()
                 duration = service.getDuration()
                 currentTitle = service.getCurrentTitle()
+                albumArt = service.getCurrentAlbumArt()
                 hasMedia = service.hasMedia()
             }
         }
@@ -66,8 +69,9 @@ class MainActivity : ComponentActivity() {
             this@MainActivity.duration = duration
         }
         
-        override fun onTrackChanged(title: String, uri: Uri?) {
+        override fun onTrackChanged(title: String, uri: Uri?, albumArt: Bitmap?) {
             currentTitle = title
+            this@MainActivity.albumArt = albumArt
             hasMedia = uri != null
         }
     }
@@ -124,6 +128,7 @@ class MainActivity : ComponentActivity() {
                         
                         // Update UI state immediately 
                         currentTitle = fileName
+                        albumArt = service.getCurrentAlbumArt()
                         hasMedia = true
                     } else {
                         android.util.Log.e("AudiobookPlayer", "Service is NULL! Cannot load file.")
@@ -144,6 +149,7 @@ class MainActivity : ComponentActivity() {
                     isPlaying = isPlaying,
                     currentPosition = currentPosition,
                     duration = duration,
+                    albumArt = albumArt,
                     hasMedia = hasMedia,
                     onSelectFile = {
                         if (checkPermissions()) {
@@ -221,6 +227,7 @@ class MainActivity : ComponentActivity() {
                 currentPosition = service.getCurrentPosition()
                 duration = service.getDuration()
                 currentTitle = service.getCurrentTitle()
+                albumArt = service.getCurrentAlbumArt()
                 hasMedia = service.hasMedia()
             }
         }

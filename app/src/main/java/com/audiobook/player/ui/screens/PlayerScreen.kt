@@ -1,6 +1,7 @@
 package com.audiobook.player.ui.screens
 
 import android.net.Uri
+import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -11,6 +12,8 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +34,7 @@ fun PlayerScreen(
     isPlaying: Boolean,
     currentPosition: Long,
     duration: Long,
+    albumArt: Bitmap?,
     hasMedia: Boolean,
     onSelectFile: () -> Unit,
     onPlayPause: () -> Unit,
@@ -87,7 +91,6 @@ fun PlayerScreen(
             
             Spacer(modifier = Modifier.height(48.dp))
             
-            // Album Art / Icon placeholder
             Box(
                 modifier = Modifier
                     .size(280.dp)
@@ -95,12 +98,21 @@ fun PlayerScreen(
                     .background(DarkSurface),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Headphones,
-                    contentDescription = null,
-                    modifier = Modifier.size(120.dp),
-                    tint = SpotifyGreen
-                )
+                if (albumArt != null) {
+                    Image(
+                        bitmap = albumArt.asImageBitmap(),
+                        contentDescription = "Album art",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Headphones,
+                        contentDescription = null,
+                        modifier = Modifier.size(120.dp),
+                        tint = SpotifyGreen
+                    )
+                }
             }
             
             Spacer(modifier = Modifier.height(40.dp))
